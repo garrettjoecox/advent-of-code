@@ -285,17 +285,7 @@ function calculateAmountOfCards(input: string): number {
   }, 0);
 }
 
-export function day04() {
-  const partOneOutput = calculateSumOfAllCardPoints(PUZZLE_INPUT);
-
-  console.log(`Part One: ${partOneOutput}`);
-
-  const partTwoOutput = calculateAmountOfCards(PUZZLE_INPUT);
-
-  console.log(`Part Two: ${partTwoOutput}`);
-}
-
-Deno.test(function day04Test() {
+Deno.test("Day 04", () => {
   assertEquals(calculateSumOfAllCardPoints(EXAMPLE_INPUT), 13);
   assertEquals(calculateSumOfAllCardPoints(PUZZLE_INPUT), 21919);
   assertEquals(calculateAmountOfCards(EXAMPLE_INPUT), 30);

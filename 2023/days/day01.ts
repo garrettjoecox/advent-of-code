@@ -1074,17 +1074,7 @@ function decodeCalibration(
   return sum;
 }
 
-export function day01() {
-  const partOneOutput = decodeCalibration(PUZZLE_INPUT, false);
-
-  console.log(`Part One: ${partOneOutput}`);
-
-  const partTwoOutput = decodeCalibration(PUZZLE_INPUT, true);
-
-  console.log(`Part Two: ${partTwoOutput}`);
-}
-
-Deno.test(function day01Test() {
+Deno.test("Day 01", () => {
   assertEquals(decodeCalibration(EXAMPLE_INPUT_PART_ONE, false), 142);
   assertEquals(decodeCalibration(PUZZLE_INPUT, false), 53080);
   assertEquals(decodeCalibration(EXAMPLE_INPUT_PART_TWO, true), 281);

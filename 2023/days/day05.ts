@@ -1,6 +1,6 @@
 import { assertEquals } from "@std/assert";
 
-const EXAMPLE_INPUT_PART_ONE = `
+const EXAMPLE_INPUT = `
 seeds: 79 14 55 13
 
 seed-to-soil map:
@@ -34,9 +34,6 @@ temperature-to-humidity map:
 humidity-to-location map:
 60 56 37
 56 93 4
-`;
-
-const EXAMPLE_INPUT_PART_TWO = `
 `;
 
 const PUZZLE_INPUT = `
@@ -235,16 +232,25 @@ humidity-to-location map:
 1732757471 1613910675 460184966
 `;
 
-type Map = { [key: number]: number };
+type UnitType =
+  | "seed"
+  | "soil"
+  | "fertilizer"
+  | "water"
+  | "light"
+  | "temperature"
+  | "humidity"
+  | "location";
+type ConversionRange = [number, number, number];
 interface Unit {
-  name: string;
-  maps: {
-    [key: string]: Map;
+  name: UnitType;
+  ranges: {
+    [key in UnitType]?: ConversionRange[];
   };
 }
-interface Units {
-  [key: string]: Unit;
-}
+type Units = {
+  [key in UnitType]?: Unit;
+};
 
 const INITIAL_SEEDS_REGEX = /^seeds: ([\d ]+)$/;
 const MAP_HEADER_REGEX = /(\w+)-to-(\w+) map/;
@@ -264,11 +270,22 @@ function parseInitialSeeds(input: string): number[] {
   throw new Error("No initial seeds found");
 }
 
+function parseSeedRanges(input: string): [number, number][] {
+  const seedPairs = parseInitialSeeds(input);
+  const seedRanges: [number, number][] = [];
+
+  for (let i = 0; i < seedPairs.length; i += 2) {
+    seedRanges.push([seedPairs[i], seedPairs[i + 1]]);
+  }
+
+  return seedRanges;
+}
+
 function parseUnits(input: string): Units {
   const units: Units = {};
 
-  let currentSrcUnit: undefined | string;
-  let currentDestUnit: undefined | string;
+  let currentSrcUnit: undefined | UnitType;
+  let currentDestUnit: undefined | UnitType;
 
   input.split("\n")
     .forEach((line) => {
@@ -277,25 +294,25 @@ function parseUnits(input: string): Units {
       const mapHeaderMatch = line.match(MAP_HEADER_REGEX);
       if (!mapHeaderMatch && !currentSrcUnit) return; // Account for seeds at the front
       if (mapHeaderMatch) {
-        currentSrcUnit = mapHeaderMatch[1];
-        currentDestUnit = mapHeaderMatch[2];
+        currentSrcUnit = mapHeaderMatch[1] as UnitType;
+        currentDestUnit = mapHeaderMatch[2] as UnitType;
         if (!units[currentSrcUnit]) {
           units[currentSrcUnit] = {
             name: currentSrcUnit,
-            maps: {},
+            ranges: {},
           };
         }
         if (!units[currentDestUnit]) {
           units[currentDestUnit] = {
             name: currentDestUnit,
-            maps: {},
+            ranges: {},
           };
         }
-        if (!units[currentSrcUnit].maps[currentDestUnit]) {
-          units[currentSrcUnit].maps[currentDestUnit] = {};
+        if (!units[currentSrcUnit]!.ranges[currentDestUnit]) {
+          units[currentSrcUnit]!.ranges[currentDestUnit] = [];
         }
-        if (!units[currentDestUnit].maps[currentSrcUnit]) {
-          units[currentDestUnit].maps[currentSrcUnit] = {};
+        if (!units[currentDestUnit]!.ranges[currentSrcUnit]) {
+          units[currentDestUnit]!.ranges[currentSrcUnit] = [];
         }
         return;
       }
@@ -308,18 +325,17 @@ function parseUnits(input: string): Units {
       const srcRangeStart = parseInt(rangeMatch[2], 10);
       const rangeLength = parseInt(rangeMatch[3], 10);
 
-      for (let i = 0; i < rangeLength; i++) {
-        units[currentSrcUnit].maps[currentDestUnit][srcRangeStart + i] =
-          destRangeStart + i;
-        units[currentDestUnit].maps[currentSrcUnit][destRangeStart + i] =
-          srcRangeStart + i;
-      }
+      units[currentSrcUnit]!.ranges[currentDestUnit]?.push([
+        srcRangeStart,
+        destRangeStart,
+        rangeLength,
+      ]);
     });
 
   return units;
 }
 
-function mapToPath(value: number, path: string[], units: Units) {
+function mapSeedToPath(value: number, path: UnitType[], units: Units) {
   return path.reduce((acc, srcUnit, index) => {
     if (index == path.length - 1) return acc;
 
@@ -331,14 +347,54 @@ function mapToPath(value: number, path: string[], units: Units) {
     if (units[destUnit] === undefined) {
       throw new Error(`Invalid unit: ${destUnit}`);
     }
-    if (units[srcUnit].maps[destUnit] === undefined) {
+    if (units[srcUnit].ranges[destUnit] === undefined) {
       throw new Error(`Invalid connection: ${srcUnit} -> ${destUnit}`);
     }
 
-    return units[srcUnit].maps[destUnit][acc] === undefined
-      ? acc
-      : units[srcUnit].maps[destUnit][acc];
+    const ranges = units[srcUnit].ranges[destUnit];
+    for (let i = 0; i < ranges.length; i++) {
+      const [srcRangeStart, destRangeStart, rangeLength] = ranges[i];
+
+      if (acc >= srcRangeStart && acc <= srcRangeStart + rangeLength) {
+        return destRangeStart + (acc - srcRangeStart);
+      }
+    }
+
+    return acc;
   }, value);
+}
+
+function mapSeedRangeToPath(
+  seedRange: [number, number],
+  path: UnitType[],
+  units: Units,
+) {
+  return path.reduce((acc, srcUnit, index) => {
+    if (index == path.length - 1) return acc;
+
+    const destUnit = path[index + 1];
+
+    if (units[srcUnit] === undefined) {
+      throw new Error(`Invalid unit: ${srcUnit}`);
+    }
+    if (units[destUnit] === undefined) {
+      throw new Error(`Invalid unit: ${destUnit}`);
+    }
+    if (units[srcUnit].ranges[destUnit] === undefined) {
+      throw new Error(`Invalid connection: ${srcUnit} -> ${destUnit}`);
+    }
+
+    const ranges = units[srcUnit].ranges[destUnit];
+    // for (let i = 0; i < ranges.length; i++) {
+    //   const [srcRangeStart, destRangeStart, rangeLength] = ranges[i];
+
+    //   if (acc >= srcRangeStart && acc <= srcRangeStart + rangeLength) {
+    //     return destRangeStart + (acc - srcRangeStart);
+    //   }
+    // }
+
+    return acc;
+  }, seedRange);
 }
 
 const seedToLocationPath = [
@@ -350,7 +406,7 @@ const seedToLocationPath = [
   "temperature",
   "humidity",
   "location",
-];
+] as UnitType[];
 
 function findLowestLocationForInitialSeeds(input: string): number {
   let lowestLocation: number | undefined = undefined;
@@ -359,7 +415,7 @@ function findLowestLocationForInitialSeeds(input: string): number {
   const initialSeeds = parseInitialSeeds(input);
 
   initialSeeds.forEach((seed) => {
-    const location = mapToPath(seed, seedToLocationPath, units);
+    const location = mapSeedToPath(seed, seedToLocationPath, units);
     if (lowestLocation === undefined) {
       lowestLocation = location;
     } else {
@@ -374,19 +430,31 @@ function findLowestLocationForInitialSeeds(input: string): number {
   return lowestLocation;
 }
 
-export function day05() {
-  const partOneOutput = findLowestLocationForInitialSeeds(PUZZLE_INPUT);
+function findLowestLocationForSeedPairs(input: string): number {
+  let lowestLocation: number | undefined = undefined;
 
-  console.log(`Part One: ${partOneOutput}`);
+  const units = parseUnits(input);
+  const seedRanges = parseSeedRanges(input);
 
-  // const partTwoOutput = findLowestLocationForInitialSeeds(PUZZLE_INPUT);
+  seedRanges.forEach((seedRange) => {
+    const location = mapSeedRangeToPath(seedRange, seedToLocationPath, units);
+    // if (lowestLocation === undefined) {
+    //   lowestLocation = location;
+    // } else {
+    //   lowestLocation = Math.min(location, lowestLocation);
+    // }
+  });
 
-  // console.log(`Part Two: ${partTwoOutput}`);
+  if (lowestLocation === undefined) {
+    throw new Error("Didnt find any locations!");
+  }
+
+  return lowestLocation;
 }
 
-Deno.test(function day05Test() {
-  assertEquals(findLowestLocationForInitialSeeds(EXAMPLE_INPUT_PART_ONE), 35);
-  // assertEquals(findLowestLocationForInitialSeeds(PUZZLE_INPUT), 0);
-  // assertEquals(findLowestLocationForInitialSeeds(EXAMPLE_INPUT_PART_TWO), 0);
-  // assertEquals(findLowestLocationForInitialSeeds(PUZZLE_INPUT), 0);
+Deno.test("Day 05", () => {
+  assertEquals(findLowestLocationForInitialSeeds(EXAMPLE_INPUT), 35);
+  assertEquals(findLowestLocationForInitialSeeds(PUZZLE_INPUT), 484023871);
+  assertEquals(findLowestLocationForSeedPairs(EXAMPLE_INPUT), 46);
+  // assertEquals(findLowestLocationForSeedPairs(PUZZLE_INPUT), 0);
 });

@@ -210,21 +210,7 @@ function calculateSumOfPowersOfMinimumSets(input: string) {
   return result;
 }
 
-export function day02() {
-  const partOneOutput = calculateSumOfPossibleGameIds(PUZZLE_INPUT, {
-    red: 12,
-    green: 13,
-    blue: 14,
-  });
-
-  console.log(`Part One: ${partOneOutput}`);
-
-  const partTwoOutput = calculateSumOfPowersOfMinimumSets(PUZZLE_INPUT);
-
-  console.log(`Part Two: ${partTwoOutput}`);
-}
-
-Deno.test(function day02Test() {
+Deno.test("Day 02", () => {
   assertEquals(
     calculateSumOfPossibleGameIds(EXAMPLE_INPUT, {
       red: 12,

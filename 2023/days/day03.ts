@@ -256,17 +256,7 @@ function findSumOfGearRatios(input: string): number {
   return result;
 }
 
-export function day03() {
-  const partOneOutput = findSumOfValidPartNumbers(PUZZLE_INPUT);
-
-  console.log(`Part One: ${partOneOutput}`);
-
-  const partTwoOutput = findSumOfGearRatios(PUZZLE_INPUT);
-
-  console.log(`Part Two: ${partTwoOutput}`);
-}
-
-Deno.test(function day03Test() {
+Deno.test("Day 03", () => {
   assertEquals(findSumOfValidPartNumbers(EXAMPLE_INPUT), 4361);
   assertEquals(findSumOfValidPartNumbers(PUZZLE_INPUT), 550934);
   assertEquals(findSumOfGearRatios(EXAMPLE_INPUT), 467835);
